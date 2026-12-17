@@ -1,0 +1,5 @@
+.git
+bin
+build
+docs
+*.md

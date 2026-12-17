@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+      - run: go test -race ./...
+
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Benchmarks
+        run: go test -run '^$' -bench . -benchmem -benchtime 100000x ./... | tee bench.txt
+      - name: Warn below 50k lines/s per container
+        run: |
+          awk '/BenchmarkPlugin/ && /lines\/s/ { for (i = 1; i <= NF; i++) if ($(i+1) == "lines/s" && $i < 50000)
+                 printf "::warning::%s: %d lines/s, below the 50000 target\n", $1, $i }' bench.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench
+          path: bench.txt
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: E2E against Docker
+        run: BENCH_LINES=100000 ./test/e2e/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results
+          path: build/e2e-results.md
