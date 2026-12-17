@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật: 2026-12-17. Thiết kế đã chốt: [design.md](design.md).
+Cập nhật: 2026-12-17, sau khi CI của PR #1 xanh. Thiết kế đã chốt: [design.md](design.md).
 
 ## Đã xong (MVP)
 
@@ -30,16 +30,45 @@ Cập nhật: 2026-12-17. Thiết kế đã chốt: [design.md](design.md).
 
   Riêng processor: JSON ~6.6µs/dòng, logfmt ~1.8µs, raw ~0.4µs.
 - Binary chạy thử: `/healthz`, `/metrics`, pprof, `Plugin.Activate`, `LogDriver.Capabilities`.
+- `golangci-lint` v2.16: 0 lỗi.
 
-## Chưa kiểm chứng / còn lại
+### E2E với Docker thật (CI, PR #1, commit `59b438d`)
 
-1. **E2E với Docker thật chưa chạy.** User `vdac` không thuộc group `docker`, Docker Desktop tắt.
-   Cách chạy (cách B): xem mục bên dưới.
-2. Chưa chạy thử: `Dockerfile`, `make plugin`, CI trên GitHub, `golangci-lint` (máy chưa cài).
-3. Docker Hub: cần thêm secret `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` vào repo trước khi tag
-   release đầu tiên (`v0.1.0`).
-4. E2E với Loki và GreptimeDB chưa có (hiện chỉ có sink riêng + OTel Collector).
-5. Sau MVP, theo thiết kế: queue trên đĩa (WAL), arm64, agent cho Podman.
+Docker 29.4.2 trên Ubuntu 26.04, runner 4 thread. `Dockerfile`, `make plugin`, cài và bật plugin
+đều chạy được. Tất cả các bước đều qua:
+
+- Đúng dữ liệu qua OTLP/HTTP (1600 record) và OTLP/gRPC (400 record): level, multiline
+  Java/Python/Go, dòng 50KB ghép từ các mảnh 16KB, `service.name` lấy từ dòng log, label compose,
+  resource `container.*` và `host.name`.
+- Option `otlp-*` sai thì container không start được.
+- OTel Collector (`otel/opentelemetry-collector-contrib:latest`) nhận đủ 320/320 record qua HTTP
+  và gRPC.
+- Độ trễ ở 20 dòng/s (giống tải prod): trung bình 489ms, tối đa 1001ms (giới hạn là
+  `otlp-batch-timeout=1s`).
+- Endpoint chết: container chạy xong trong 0.54s, bằng lúc endpoint sống; 58164 record bị bỏ do
+  queue 8MiB đầy và được đếm trong metric.
+
+Throughput, 100k dòng, một container:
+
+| Lần chạy | container chạy | tới endpoint | dòng/s | CPU plugin | RSS plugin |
+|---|---|---|---|---|---|
+| JSON, HTTP | 0.68s | 0.76s | ~131k | 1.16s | 22 MiB |
+| logfmt, HTTP | 0.32s | 0.38s | ~264k | 0.48s | 46 MiB |
+| raw + `multiline=auto` | 0.49s | 0.64s | ~157k | 0.82s | 26 MiB |
+| JSON, gRPC | 0.69s | 0.77s | ~130k | 1.19s | 25 MiB |
+| driver `json-file` (so sánh) | 0.20s | - | - | - | - |
+
+Lưu ý: với burst trên ~130k dòng/s, plugin là điểm nghẽn. Ở chế độ mặc định `mode=blocking` của
+Docker, container ghi chậm lại (0.68s so với 0.20s của `json-file` cho 100k dòng JSON). Nếu cần
+container không bao giờ chậm lại kể cả khi burst cực lớn, dùng thêm `--log-opt mode=non-blocking`
+(Docker bỏ log khi buffer của nó đầy). Với tải prod (7–16 dòng/s) thì không ảnh hưởng.
+
+## Còn lại
+
+1. Docker Hub: cần thêm secret `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` vào repo trước khi tag
+   release đầu tiên (`v0.1.0`). `release.yml` chưa chạy lần nào.
+2. E2E với Loki và GreptimeDB chưa có (hiện có sink riêng + OTel Collector).
+3. Sau MVP, theo thiết kế: queue trên đĩa (WAL), arm64, agent cho Podman.
 
 ## Khác với lúc chốt thiết kế
 
@@ -49,7 +78,10 @@ Cập nhật: 2026-12-17. Thiết kế đã chốt: [design.md](design.md).
   `127.0.0.1`); tên service trong mạng compose không resolve được.
 - Dùng `container.runtime.name` (semconv mới) thay cho `container.runtime`.
 
-## Chạy E2E (cách B)
+## Chạy E2E trên máy
+
+CI chạy E2E trên mỗi PR. Để chạy trên máy (cần quyền vào Docker daemon; ở máy dev hiện tại
+`vdac` không thuộc group `docker` nên phải dùng `sudo`):
 
 ```sh
 sudo make e2e                 # build plugin + công cụ trong Docker, cần mạng để kéo golang:1.27-alpine
