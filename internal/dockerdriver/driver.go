@@ -71,7 +71,7 @@ func (d *Driver) StartLogging(file string, info Info) error {
 	}
 	p, err := core.NewPipeline(cfg, name, base, d.pool)
 	if err != nil {
-		stream.Close()
+		_ = stream.Close()
 		return fmt.Errorf("docker-ld-otpl: %w", err)
 	}
 
@@ -145,7 +145,7 @@ func (cl *containerLog) stop(grace time.Duration) {
 			select {
 			case <-cl.done:
 			case <-time.After(grace):
-				cl.stream.Close()
+				_ = cl.stream.Close()
 			}
 		}()
 	})
@@ -182,6 +182,6 @@ func (cl *containerLog) read() {
 		bytes.Add(float64(len(line)))
 		cl.pipeline.Input(line, stream, t, truncated)
 	})
-	cl.stream.Close()
+	_ = cl.stream.Close()
 	cl.pipeline.Close()
 }

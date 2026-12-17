@@ -102,8 +102,8 @@ func TestMixedScenario(t *testing.T) {
 	if err := loadgen.Write(outW, errW, "mixed", rounds, 0); err != nil {
 		t.Fatal(err)
 	}
-	outW.Close()
-	errW.Close()
+	_ = outW.Close()
+	_ = errW.Close()
 	wg.Wait()
 	docker.stop(fifoPath, w)
 	d.Shutdown()

@@ -23,7 +23,7 @@ func newPartials(maxSize int) *partials {
 func (p *partials) add(e *logEntry) (line []byte, t int64, truncated, ok bool) {
 	// Docker ≥ 18.06 sets metadata on every piece and Last on the final one; older versions
 	// set Partial on every piece but the last.
-	more := e.Partial && !(e.HasMeta && e.Last)
+	more := e.Partial && (!e.HasMeta || !e.Last)
 	pb := p.streams[e.Source]
 
 	if pb == nil || !pb.active {

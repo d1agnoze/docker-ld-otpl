@@ -149,7 +149,7 @@ func (f *fakeDocker) call(path string, req any) string {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var out struct{ Err string }
 	_ = json.NewDecoder(resp.Body).Decode(&out)
 	return out.Err
@@ -178,10 +178,10 @@ func (f *fakeDocker) start(name string, opts map[string]string) (fifoPath string
 	if errMsg != "" {
 		// unblock the writer goroutine
 		if r, err := os.OpenFile(fifoPath, os.O_RDONLY|syscall.O_NONBLOCK, 0); err == nil {
-			defer r.Close()
+			defer func() { _ = r.Close() }()
 		}
 		if w := <-opened; w != nil {
-			w.Close()
+			_ = w.Close()
 		}
 		return fifoPath, nil, errMsg
 	}
@@ -190,7 +190,7 @@ func (f *fakeDocker) start(name string, opts map[string]string) (fifoPath string
 
 func (f *fakeDocker) stop(fifoPath string, w *os.File) {
 	f.call("/LogDriver.StopLogging", stopRequest{File: fifoPath})
-	w.Close()
+	_ = w.Close()
 }
 
 func TestPluginEndToEnd(t *testing.T) {

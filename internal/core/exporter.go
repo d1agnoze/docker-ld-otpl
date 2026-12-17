@@ -168,7 +168,7 @@ func (e *httpExporter) Export(ctx context.Context, req plogotlp.ExportRequest) (
 	if err != nil {
 		return 0, &RetryableError{Err: err}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 
 	switch {
