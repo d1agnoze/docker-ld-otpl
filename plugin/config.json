@@ -1,0 +1,36 @@
+{
+  "description": "Ship container logs to an OpenTelemetry (OTLP) endpoint",
+  "documentation": "https://github.com/d1agnoze/docker-ld-otpl",
+  "entrypoint": ["/usr/bin/docker-ld-otpl"],
+  "interface": {
+    "types": ["docker.logdriver/1.0"],
+    "socket": "otlp.sock"
+  },
+  "network": {
+    "type": "host"
+  },
+  "mounts": [
+    {
+      "name": "host-etc",
+      "description": "Host /etc, read-only: TLS files named in otlp-tls-ca/cert/key must live under it",
+      "source": "/etc",
+      "destination": "/host/etc",
+      "type": "bind",
+      "options": ["rbind", "ro"]
+    }
+  ],
+  "env": [
+    {
+      "name": "METRICS_ADDR",
+      "description": "Address of /metrics, /healthz and /debug/pprof/ ('off' disables it)",
+      "value": "127.0.0.1:9464",
+      "settable": ["value"]
+    },
+    {
+      "name": "PPROF",
+      "description": "Serve /debug/pprof/ on METRICS_ADDR",
+      "value": "false",
+      "settable": ["value"]
+    }
+  ]
+}
